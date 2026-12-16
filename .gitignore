@@ -1,0 +1,25 @@
+# Secrets - never upload
+.env
+.flask_secret
+key.pem
+cert.pem
+*.pem
+
+# Local database and logs
+*.db
+*.db-wal
+*.db-shm
+*.log
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
