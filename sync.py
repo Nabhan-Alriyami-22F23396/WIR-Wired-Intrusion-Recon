@@ -5,6 +5,7 @@ retrying the same alert never creates a duplicate row in the cloud.
 """
 import json
 import socket
+import sqlite3
 import time
 import urllib.error
 import urllib.request
@@ -38,8 +39,10 @@ def run_once():
     with db.connect() as conn:
         conn.execute("UPDATE sync_state SET last_attempt=?, internet_ok=? WHERE id=1", (now, int(online)))
         if not url or not key:
-            conn.execute("UPDATE sync_state SET last_error=? WHERE id=1",
-                         ("Supabase not configured (.env)",))
+            msg = "Supabase not configured (.env)"
+            current = conn.execute("SELECT last_error FROM sync_state WHERE id=1").fetchone()
+            if not current or current[0] != msg:
+                conn.execute("UPDATE sync_state SET last_error=? WHERE id=1", (msg,))
             return "not configured"
         if not online:
             conn.execute("UPDATE sync_state SET last_error=? WHERE id=1", ("No internet connection",))
@@ -57,7 +60,7 @@ def run_once():
             req = urllib.request.Request(
                 f"{url.rstrip('/')}/rest/v1/{config.SUPABASE_TABLE}?on_conflict=alert_uid",
                 data=json.dumps(body).encode(), method="POST",
-                headers={"apikey": key, "Authorization": f"Bearer {key}",
+                headers={"apikey": key, **({"Authorization": f"Bearer {key}"} if key.startswith("eyJ") else {}),
                          "Content-Type": "application/json",
                          "Prefer": "resolution=merge-duplicates,return=minimal"})
             try:
@@ -90,6 +93,11 @@ def loop():
     while True:
         try:
             run_once()
+        except sqlite3.OperationalError as e:  # capture is writing; try again next cycle
+            if "locked" in str(e):
+                print("[SYNC] database busy (capture writing) - will retry next cycle")
+            else:
+                print("[SYNC] error:", e)
         except Exception as e:  # keep the background thread alive
             print("[SYNC] error:", e)
         time.sleep(config.SYNC_INTERVAL_SECONDS)
