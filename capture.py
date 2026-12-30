@@ -101,7 +101,7 @@ def main():
                 delay = now - detector.windows[rec["src"]][0][0]
                 print(f"[ALERT] {datetime.now():%H:%M:%S}  Port scan from {rec['src']}  "
                       f"(detected {delay:.2f} s after first SYN)")
-            if now - last_commit > 0.5:
+            if True:  # commit every packet so the write lock is never held while idle
                 conn.commit()
                 last_commit = now
             if now - last_cleanup > 3600:
